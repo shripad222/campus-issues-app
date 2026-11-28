@@ -198,16 +198,19 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 md:p-6 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto transition-colors">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden transition-all duration-200">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/80 flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Report a Campus Issue</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Your issue will be automatically routed directly to the responsible department.</p>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">Report a Campus Issue</h2>
+            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">Automated triage directly to maintenance staff.</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors">
+          <button 
+            onClick={onClose} 
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -223,43 +226,51 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
 
           {/* Category selection */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+            <label className="block text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
               Select Issue Category *
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setCategory('Electrical')}
-                className={`p-4 rounded-xl border-2 text-left transition-all flex items-center gap-3 ${
+                className={`p-3 sm:p-4 rounded-xl border-2 text-left transition-all flex items-center gap-3 ${
                   category === 'Electrical'
-                    ? 'border-amber-500 bg-amber-50/80 dark:bg-amber-950/40 text-amber-950 dark:text-amber-200 font-bold shadow-xs'
-                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800'
+                    ? 'border-amber-500 bg-amber-500/10 dark:bg-amber-500/15 text-amber-900 dark:text-amber-300 font-bold shadow-xs ring-1 ring-amber-500/30'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800/80'
                 }`}
               >
-                <div className="p-2.5 rounded-xl bg-amber-500 text-white shadow-xs">
+                <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
                   <Zap className="w-5 h-5" />
                 </div>
-                <div>
-                  <span className="block text-sm font-bold">Electrical Department</span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Fans, lights, wiring, power, AC</span>
+                <div className="min-w-0 flex-1">
+                  <span className="block text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-tight">
+                    Electrical Department
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-normal leading-tight block mt-0.5">
+                    Fans, lights, wiring, power, AC
+                  </span>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setCategory('Network / IT')}
-                className={`p-4 rounded-xl border-2 text-left transition-all flex items-center gap-3 ${
+                className={`p-3 sm:p-4 rounded-xl border-2 text-left transition-all flex items-center gap-3 ${
                   category === 'Network / IT'
-                    ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/40 text-blue-950 dark:text-blue-200 font-bold shadow-xs'
-                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800'
+                    ? 'border-blue-600 bg-blue-600/10 dark:bg-blue-600/15 text-blue-900 dark:text-blue-300 font-bold shadow-xs ring-1 ring-blue-600/30'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800/80'
                 }`}
               >
-                <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-xs">
+                <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
                   <Wifi className="w-5 h-5" />
                 </div>
-                <div>
-                  <span className="block text-sm font-bold">Network / IT Department</span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Wi-Fi, Ethernet, lab PCs, servers</span>
+                <div className="min-w-0 flex-1">
+                  <span className="block text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-tight">
+                    Network / IT Department
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-normal leading-tight block mt-0.5">
+                    Wi-Fi, Ethernet, lab PCs, servers
+                  </span>
                 </div>
               </button>
             </div>

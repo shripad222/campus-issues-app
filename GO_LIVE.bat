@@ -24,5 +24,5 @@ if %errorlevel% neq 0 (
 
 echo Generating your public HTTPS link (look for the trycloudflare.com URL below):
 echo.
-cloudflared.exe tunnel --url http://127.0.0.1:8000
+cloudflared.exe tunnel --protocol http2 --url http://127.0.0.1:8000
 pause

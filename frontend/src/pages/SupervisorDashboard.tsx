@@ -214,7 +214,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
                 Institutional Credential Verification & Approvals Queue ({pendingUsers.length})
               </h3>
               <p className="text-xs text-amber-800 dark:text-amber-300 font-medium">
-                Demonstration Access Gate: Review student PR numbers and employee IDs before granting portal access.
+                Administrative Gatekeeper: Authenticate new student PR numbers and employee IDs before granting portal access.
               </p>
             </div>
           </div>
@@ -228,7 +228,7 @@ export const SupervisorDashboard: React.FC<SupervisorDashboardProps> = ({
             <div className="p-8 text-center text-slate-400 text-xs">
               <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
               <p className="font-bold text-slate-700 dark:text-slate-300">All registered institutional accounts are currently approved & verified.</p>
-              <p className="text-[11px] text-slate-400 mt-1">To demonstrate live verification, register a new ID with "Require Dean Approval" selected.</p>
+              <p className="text-[11px] text-slate-400 mt-1">Pending user authorizations will appear here in real time.</p>
             </div>
           ) : (
             pendingUsers.map((u) => (

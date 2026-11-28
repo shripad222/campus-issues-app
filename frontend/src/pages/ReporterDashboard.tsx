@@ -155,10 +155,10 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
         <div 
           onClick={() => setMyReportsFilter('all')}
-          className={`bg-white dark:bg-slate-900 p-6 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${
+          className={`bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${
             myReportsFilter === 'all'
               ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800'
@@ -166,18 +166,18 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
           title="Click to view all your reported issues"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">My Reports</span>
-            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-              <FileText className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+            <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">My Reports</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+              <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 dark:text-slate-400" />
             </div>
           </div>
-          <span className="block text-3xl font-bold text-slate-900 dark:text-white mt-3">{totalSubmitted}</span>
-          <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 block">Complaints submitted by you</span>
+          <span className="block text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-2 sm:mt-3">{totalSubmitted}</span>
+          <span className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 block leading-tight">Submitted complaints</span>
         </div>
 
         <div 
           onClick={() => setMyReportsFilter('active')}
-          className={`bg-white dark:bg-slate-900 p-6 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${
+          className={`bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${
             myReportsFilter === 'active'
               ? 'border-amber-500 ring-2 ring-amber-500/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800'
@@ -185,18 +185,18 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
           title="Click to filter your active reports"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Active Reports</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center">
-              <Clock className="w-4 h-4 text-amber-500" />
+            <span className="text-[11px] sm:text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Active</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center shrink-0">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500" />
             </div>
           </div>
-          <span className="block text-3xl font-bold text-amber-600 dark:text-amber-400 mt-3">{activeReports}</span>
-          <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 block">Under review or repair</span>
+          <span className="block text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400 mt-2 sm:mt-3">{activeReports}</span>
+          <span className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 block leading-tight">In review or repair</span>
         </div>
 
         <div 
           onClick={() => setMyReportsFilter('resolved')}
-          className={`bg-white dark:bg-slate-900 p-6 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${
+          className={`bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border transition-all cursor-pointer hover:shadow-md ${
             myReportsFilter === 'resolved'
               ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800'
@@ -204,24 +204,24 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
           title="Click to filter your resolved reports"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Resolved</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            <span className="text-[11px] sm:text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Resolved</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500" />
             </div>
           </div>
-          <span className="block text-3xl font-bold text-emerald-600 dark:text-emerald-400 mt-3">{resolvedReports}</span>
-          <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 block">Fixed by department</span>
+          <span className="block text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 mt-2 sm:mt-3">{resolvedReports}</span>
+          <span className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 block leading-tight">Fixed by campus staff</span>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all hover:shadow-md">
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all hover:shadow-md">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Active Outages</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center">
-              <Globe className="w-4 h-4 text-blue-500" />
+            <span className="text-[11px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Outages</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center shrink-0">
+              <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500" />
             </div>
           </div>
-          <span className="block text-3xl font-bold text-slate-900 dark:text-white mt-3">{activeCampusCount}</span>
-          <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 block">Active across campus</span>
+          <span className="block text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-2 sm:mt-3">{activeCampusCount}</span>
+          <span className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1 block leading-tight">Campus-wide open</span>
         </div>
       </div>
 

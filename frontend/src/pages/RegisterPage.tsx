@@ -110,13 +110,13 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigateToLogin })
         <div className="bg-white dark:bg-slate-900 py-8 px-6 shadow-sm border border-slate-200 dark:border-slate-800 rounded-2xl sm:px-10">
           
           {/* Institutional Registration Notice */}
-          <div className="mb-6 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl p-3.5 text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
-            <div className="flex items-start gap-2">
-              <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+          <div className="mb-6 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+            <div className="flex items-start gap-2.5">
+              <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
               <div>
-                <strong className="text-blue-950 dark:text-blue-100">Live Institutional Registration:</strong>
-                <p className="text-[11px] text-blue-800 dark:text-blue-300 mt-0.5">
-                  You can register with <strong>any Student PRN, Roll Number, or Employee ID</strong>! New credentials are automatically verified and immediately granted active dashboard access.
+                <strong className="text-slate-900 dark:text-white">Institutional Registration Portal:</strong>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Enter your assigned Student PRN, Roll Number, or Faculty Employee ID to establish access to the campus maintenance system.
                 </p>
               </div>
             </div>
@@ -266,16 +266,12 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigateToLogin })
               </div>
             </div>
 
-            {/* Demonstration Approval Option for Presentation */}
+            {/* Verification Processing Option */}
             <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-2.5">
-              <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200">
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                <span>Presentation Demonstration Mode</span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Choose how you want to demonstrate authentication and verification to professors:
-              </p>
-              <div className="space-y-2 pt-1">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                Verification Route
+              </span>
+              <div className="space-y-2 pt-0.5">
                 <label className="flex items-start gap-2.5 cursor-pointer p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 transition-colors">
                   <input
                     type="radio"
@@ -286,10 +282,10 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigateToLogin })
                   />
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white block">
-                      🎓 Require Dean Approval (Recommended for Viva Demo)
+                      Standard Administrative Verification
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Creates the ID and queues it for administrative review. You can switch to the Dean's dashboard to approve it live on screen.
+                      Submits registration credentials to the Dean & Academic Supervisor queue for identity verification before full portal access is granted.
                     </span>
                   </div>
                 </label>
@@ -303,10 +299,10 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigateToLogin })
                   />
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white block">
-                      ⚡ Instant Auto-Approval (Direct Access)
+                      Direct Pre-Verified Record
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Validates the credentials against college records and activates the account immediately.
+                      Cross-references existing student database records and activates dashboard access directly.
                     </span>
                   </div>
                 </label>
@@ -322,16 +318,15 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigateToLogin })
             </button>
           </form>
 
-          {/* Seeded Verification Directory Guide */}
+          {/* Institutional Help Information */}
           <div className="mt-8 pt-5 border-t border-slate-200 dark:border-slate-800">
             <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Info className="w-3.5 h-3.5 text-blue-500" />
-              Registration & Testing Notes
+              Institutional Identity Policy
             </span>
-            <div className="text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
-              <p>• You can create an account using <strong>any custom name and ID</strong> (e.g. <code>2024CS01</code> or <code>PRN-DEMO-01</code>).</p>
-              <p>• If Dean Approval is enabled, the new ID will appear in the <strong>Dean's Approvals Queue</strong>.</p>
-              <p>• You can also use the <strong>Instant Demo Logins</strong> on the sign-in page to switch to any role at any time.</p>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
+              <p>• Student accounts require an active University Registration (PR) Number.</p>
+              <p>• Faculty & staff members require department assignment and authorized university IDs.</p>
             </div>
           </div>
 
