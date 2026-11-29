@@ -1,16 +1,19 @@
 {
   "short_name": "Campus Issues",
-  "name": "Campus Issue Reporting & Management",
+  "name": "Campus Issue Reporting & Management System",
+  "description": "Report campus electrical, IT, and infrastructure issues with automated routing and collective impact tracking.",
   "icons": [
     {
       "src": "/icon-192.svg",
       "type": "image/svg+xml",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any maskable"
     },
     {
       "src": "/icon-512.svg",
       "type": "image/svg+xml",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any maskable"
     }
   ],
   "start_url": "/",
@@ -18,5 +21,7 @@
   "theme_color": "#2563eb",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "scope": "/"
+  "scope": "/",
+  "categories": ["education", "productivity"],
+  "id": "/"
 }
