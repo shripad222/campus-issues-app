@@ -20,11 +20,11 @@ COPY backend/ ./backend/
 # Copy built frontend assets
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
-# Environment settings
-ENV PORT=8000
+# Environment settings - port 7860 is default for HuggingFace Spaces & 8000 for standard
+ENV PORT=7860
 ENV PYTHONUNBUFFERED=1
 
-EXPOSE 8000
+EXPOSE 7860 8000
 
 # Start production server
 CMD ["python", "backend/main.py"]
