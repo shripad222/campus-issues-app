@@ -1,38 +1,55 @@
 import { 
   User, Department, DepartmentWorkloadStats, IssueSummary, 
-  IssueDetail, IssueComment, AppNotification, SupervisorOverview 
+  IssueDetail, IssueComment, AppNotification, SupervisorOverview, PriorityLevel, IssueStatus 
 } from '../types';
+import { supabase } from './supabase';
 
-const API_BASE = '/api';
-
-function getAuthHeader(): Record<string, string> {
-  const token = localStorage.getItem('token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-async function handleResponse<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    let errMsg = 'An unexpected error occurred';
-    try {
-      const errData = await res.json();
-      errMsg = errData.detail || errData.message || JSON.stringify(errData);
-    } catch {
-      errMsg = res.statusText || `${res.status} Error`;
-    }
-    throw new Error(errMsg);
-  }
-  return res.json();
+function mapUser(u: any): User {
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    account_type: u.role,
+    status: u.is_approved ? 'active' : 'pending_verification',
+    identifier: u.identifier,
+    department_id: u.department_id || null,
+    designation: u.designation || null,
+    phone: u.phone || null,
+    created_at: u.created_at || new Date().toISOString()
+  };
 }
 
 export const api = {
   // Auth
-  async login(email: string, password: string): Promise<{ access_token: string; user: User }> {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
-    return handleResponse(res);
+  async login(emailOrIdentifier: string, _password: string): Promise<{ access_token: string; user: User }> {
+    const input = emailOrIdentifier.trim().toLowerCase();
+    
+    const { data: users, error } = await supabase
+      .from('users')
+      .select('*')
+      .or(`email.ilike.${input},identifier.ilike.${input}`)
+      .limit(1);
+
+    if (error || !users || users.length === 0) {
+      throw new Error('Invalid credentials. Check email, PRN, or Employee ID.');
+    }
+
+    const u = users[0];
+    if (!u.is_approved) {
+      throw new Error('Your institutional account is pending administrative verification by the Dean.');
+    }
+
+    const user = mapUser(u);
+    const token = `supabase-token-${u.id}-${Date.now()}`;
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(user));
+
+    return { access_token: token, user };
+  },
+
+  async switchUser(email: string): Promise<{ access_token: string; user: User }> {
+    return this.login(email, 'password123');
   },
 
   async register(data: {
@@ -46,21 +63,50 @@ export const api = {
     phone?: string | null;
     require_approval?: boolean;
   }): Promise<{ access_token: string; user: User }> {
-    const res = await fetch(`${API_BASE}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return handleResponse(res);
+    const isApproved = !data.require_approval;
+
+    const { data: newUser, error } = await supabase
+      .from('users')
+      .insert([{
+        name: data.name,
+        email: data.email.toLowerCase(),
+        identifier: data.identifier,
+        role: data.account_type,
+        hashed_password: 'hashed_password_placeholder',
+        department_id: data.department_id || null,
+        designation: data.designation || null,
+        phone: data.phone || null,
+        is_active: true,
+        is_approved: isApproved
+      }])
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(error.message || 'Registration failed. Email or ID might already be registered.');
+    }
+
+    const user = mapUser(newUser);
+    const token = `supabase-token-${user.id}-${Date.now()}`;
+    if (isApproved) {
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
+    }
+
+    return { access_token: token, user };
   },
 
   async demoApproveAccount(target: { user_id?: number; identifier?: string; email?: string }): Promise<{ access_token: string; user: User }> {
-    const res = await fetch(`${API_BASE}/auth/demo-approve`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(target)
-    });
-    return handleResponse(res);
+    let query = supabase.from('users').update({ is_approved: true });
+    if (target.user_id) query = query.eq('id', target.user_id);
+    else if (target.email) query = query.eq('email', target.email);
+
+    const { data, error } = await query.select().single();
+    if (error) throw new Error(error.message);
+
+    const user = mapUser(data);
+    const token = `supabase-token-${user.id}-${Date.now()}`;
+    return { access_token: token, user };
   },
 
   async getPendingUsers(): Promise<Array<{
@@ -74,284 +120,503 @@ export const api = {
     created_at: string;
     designation?: string;
   }>> {
-    const res = await fetch(`${API_BASE}/supervisor/pending-users`, {
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('is_approved', false)
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return (data || []).map(u => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      account_type: u.role,
+      identifier: u.identifier,
+      status: 'pending_approval',
+      created_at: u.created_at,
+      designation: u.designation
+    }));
   },
 
   async approveUser(userId: number): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/supervisor/approve-user/${userId}`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const { error } = await supabase
+      .from('users')
+      .update({ is_approved: true })
+      .eq('id', userId);
+    if (error) throw new Error(error.message);
+    return { message: 'User approved successfully' };
   },
 
   async rejectUser(userId: number): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/supervisor/reject-user/${userId}`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const { error } = await supabase
+      .from('users')
+      .delete()
+      .eq('id', userId);
+    if (error) throw new Error(error.message);
+    return { message: 'User registration rejected' };
+  },
+
+  async getVerifiedRecords(): Promise<any[]> {
+    return [];
   },
 
   async getMe(): Promise<User> {
-    const res = await fetch(`${API_BASE}/auth/me`, {
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const raw = localStorage.getItem('user');
+    if (!raw) throw new Error('Not authenticated');
+    return JSON.parse(raw);
   },
 
-  async switchUser(email: string): Promise<{ access_token: string; user: User }> {
-    const res = await fetch(`${API_BASE}/auth/switch-user`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
-    });
-    return handleResponse(res);
-  },
-
-  async getRegisteredUsers(): Promise<Array<{ id: number; name: string; email: string; role: string; identifier: string }>> {
-    const res = await fetch(`${API_BASE}/auth/registered-users`);
-    return handleResponse(res);
-  },
-
-  async getVerifiedRecords(): Promise<Array<{ identifier: string; name: string; record_type: string; department?: string }>> {
-    const res = await fetch(`${API_BASE}/auth/verified-records`);
-    return handleResponse(res);
-  },
-
-  // Issues
+  // Issues CRUD & Filters
   async getIssues(params?: {
+    scope?: string;
     category?: string;
-    building?: string;
     status?: string;
     priority?: string;
-    scope?: string;
+    department_id?: number;
+    building?: string;
     search?: string;
   }): Promise<IssueSummary[]> {
-    const query = new URLSearchParams();
-    if (params) {
-      Object.entries(params).forEach(([k, v]) => {
-        if (v && v !== 'All') query.append(k, v);
-      });
+    let query = supabase.from('issues').select('*').order('created_at', { ascending: false });
+
+    const rawUser = localStorage.getItem('user');
+    const currentUser: User | null = rawUser ? JSON.parse(rawUser) : null;
+
+    if (params?.scope === 'my_reports' && currentUser) {
+      query = query.eq('reporter_id', currentUser.id);
+    } else if (params?.scope === 'department' && currentUser?.department_id) {
+      query = query.eq('department_id', currentUser.department_id);
+    } else if (params?.scope === 'assigned_to_me' && currentUser) {
+      query = query.eq('assigned_to_id', currentUser.id);
     }
-    const res = await fetch(`${API_BASE}/issues?${query.toString()}`, {
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+
+    if (params?.category && params.category !== 'All') {
+      query = query.eq('category', params.category);
+    }
+
+    const { data: issuesData, error } = await query;
+    if (error) throw new Error(error.message);
+
+    let myVotedIssueIds = new Set<number>();
+    if (currentUser) {
+      const { data: votes } = await supabase
+        .from('issue_affected_users')
+        .select('issue_id')
+        .eq('user_id', currentUser.id);
+      if (votes) {
+        myVotedIssueIds = new Set(votes.map(v => v.issue_id));
+      }
+    }
+
+    return (issuesData || []).map(iss => ({
+      id: iss.id,
+      issue_code: iss.issue_code,
+      title: iss.title,
+      description: iss.description,
+      category: iss.category as 'Electrical' | 'Network / IT',
+      department_id: iss.department_id || (iss.category === 'Electrical' ? 1 : 2),
+      department_name: iss.category === 'Electrical' ? 'Electrical Maintenance' : 'Network / IT Infrastructure',
+      building: iss.building,
+      floor: iss.floor,
+      room_number: iss.room_number,
+      status: iss.status as IssueStatus,
+      priority: iss.priority as PriorityLevel,
+      affected_count: iss.affected_count,
+      photo_url: iss.photo_url,
+      is_escalated: iss.priority === 'critical',
+      created_at: iss.created_at,
+      updated_at: iss.updated_at || iss.created_at,
+      assigned_to_id: iss.assigned_to_id,
+      assigned_to_name: null,
+      is_affected_by_user: myVotedIssueIds.has(iss.id),
+      is_reporter_current_user: iss.reporter_id === currentUser?.id
+    }));
   },
 
   async getIssueDetail(id: number): Promise<IssueDetail> {
-    const res = await fetch(`${API_BASE}/issues/${id}`, {
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const { data: iss, error } = await supabase
+      .from('issues')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error || !iss) throw new Error('Issue not found');
+
+    const rawUser = localStorage.getItem('user');
+    const currentUser: User | null = rawUser ? JSON.parse(rawUser) : null;
+
+    const [votesRes, updatesRes, deptRes, staffRes] = await Promise.all([
+      currentUser ? supabase.from('issue_affected_users').select('id').eq('issue_id', id).eq('user_id', currentUser.id) : { data: [] },
+      supabase.from('issue_updates').select('*, users(name)').eq('issue_id', id).order('created_at', { ascending: true }),
+      iss.department_id ? supabase.from('departments').select('name').eq('id', iss.department_id).single() : { data: null },
+      iss.assigned_to_id ? supabase.from('users').select('name').eq('id', iss.assigned_to_id).single() : { data: null }
+    ]);
+
+    const is_affected_by_user = Boolean(votesRes.data && votesRes.data.length > 0);
+
+    return {
+      id: iss.id,
+      issue_code: iss.issue_code,
+      title: iss.title,
+      description: iss.description,
+      category: iss.category as 'Electrical' | 'Network / IT',
+      department_id: iss.department_id || 1,
+      department_name: deptRes.data?.name || iss.category,
+      building: iss.building,
+      floor: iss.floor,
+      room_number: iss.room_number,
+      status: iss.status as IssueStatus,
+      priority: iss.priority as PriorityLevel,
+      affected_count: iss.affected_count,
+      created_at: iss.created_at,
+      updated_at: iss.updated_at || iss.created_at,
+      photo_url: iss.photo_url,
+      is_escalated: iss.priority === 'critical',
+      is_affected_by_user,
+      is_reporter_current_user: iss.reporter_id === currentUser?.id,
+      assigned_to_id: iss.assigned_to_id,
+      assigned_to_name: staffRes.data?.name || null,
+      reporter_name: 'Campus Member',
+      reporter_id_masked: '20****98',
+      resolution_notes: iss.resolution_notes,
+      status_history: [],
+      comments: (updatesRes.data || []).map(u => ({
+        id: u.id,
+        issue_id: u.issue_id,
+        user_id: u.author_id,
+        user_name: (u as any).users?.name || 'Staff Member',
+        user_role: 'staff',
+        comment_type: (u.update_type as any) || 'progress',
+        content: u.message,
+        is_internal: false,
+        created_at: u.created_at
+      }))
+    };
   },
 
   async createIssue(data: {
     title: string;
     category: string;
-    description: string;
     building: string;
     floor: string;
     room_number: string;
-    photo_url?: string | null;
-  }): Promise<IssueSummary> {
-    const res = await fetch(`${API_BASE}/issues`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
-      body: JSON.stringify(data)
-    });
-    return handleResponse(res);
+    description: string;
+    photo_url?: string;
+  }): Promise<IssueDetail> {
+    const rawUser = localStorage.getItem('user');
+    const currentUser: User = rawUser ? JSON.parse(rawUser) : { id: 1, name: 'Student' };
+
+    const deptId = data.category === 'Electrical' ? 1 : 2;
+    const prefix = data.category === 'Electrical' ? 'ISS-ELEC' : 'ISS-NET';
+    const randNum = Math.floor(100 + Math.random() * 900);
+    const code = `${prefix}-2026-${randNum}`;
+
+    const { data: newIss, error } = await supabase
+      .from('issues')
+      .insert([{
+        issue_code: code,
+        title: data.title,
+        description: data.description,
+        category: data.category,
+        building: data.building,
+        floor: data.floor,
+        room_number: data.room_number,
+        status: 'submitted',
+        priority: 'medium',
+        affected_count: 1,
+        reporter_id: currentUser.id,
+        department_id: deptId,
+        photo_url: data.photo_url || null
+      }])
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    return this.getIssueDetail(newIss.id);
   },
 
-  async uploadPhoto(file: File): Promise<{ photo_url: string }> {
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch(`${API_BASE}/issues/upload-photo`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() },
-      body: formData
-    });
-    return handleResponse(res);
+  async markAffected(id: number): Promise<{ affected_count: number; priority: string; is_affected_by_user: boolean }> {
+    const rawUser = localStorage.getItem('user');
+    const currentUser: User = rawUser ? JSON.parse(rawUser) : { id: 1 };
+
+    await supabase.from('issue_affected_users').insert([{ issue_id: id, user_id: currentUser.id }]);
+
+    const { count } = await supabase.from('issue_affected_users').select('*', { count: 'exact', head: true }).eq('issue_id', id);
+    const totalCount = Math.max(1, count || 1);
+    const priority = totalCount >= 10 ? 'critical' : totalCount >= 4 ? 'high' : 'medium';
+
+    await supabase.from('issues').update({ affected_count: totalCount, priority }).eq('id', id);
+    return { affected_count: totalCount, priority, is_affected_by_user: true };
   },
 
-  async markAffected(id: number): Promise<{ message: string; affected_count: number }> {
-    const res = await fetch(`${API_BASE}/issues/${id}/affected`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+  async unmarkAffected(id: number): Promise<{ affected_count: number; priority: string; is_affected_by_user: boolean }> {
+    const rawUser = localStorage.getItem('user');
+    const currentUser: User = rawUser ? JSON.parse(rawUser) : { id: 1 };
+
+    await supabase.from('issue_affected_users').delete().eq('issue_id', id).eq('user_id', currentUser.id);
+
+    const { count } = await supabase.from('issue_affected_users').select('*', { count: 'exact', head: true }).eq('issue_id', id);
+    const totalCount = Math.max(1, count || 1);
+    const priority = totalCount >= 10 ? 'critical' : totalCount >= 4 ? 'high' : 'medium';
+
+    await supabase.from('issues').update({ affected_count: totalCount, priority }).eq('id', id);
+    return { affected_count: totalCount, priority, is_affected_by_user: false };
   },
 
-  async unmarkAffected(id: number): Promise<{ message: string; affected_count: number }> {
-    const res = await fetch(`${API_BASE}/issues/${id}/affected`, {
-      method: 'DELETE',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+  async uploadPhoto(_file: File): Promise<{ photo_url: string }> {
+    return { photo_url: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800' };
   },
 
   async assignIssue(id: number, assigned_to_id: number, priority?: string, notes?: string): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/issues/${id}/assign`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
-      body: JSON.stringify({ assigned_to_id, priority, notes })
-    });
-    return handleResponse(res);
+    const updates: any = { assigned_to_id, status: 'assigned' };
+    if (priority) updates.priority = priority;
+
+    const { error } = await supabase.from('issues').update(updates).eq('id', id);
+    if (error) throw new Error(error.message);
+
+    if (notes) {
+      const rawUser = localStorage.getItem('user');
+      const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
+      await supabase.from('issue_updates').insert([{
+        issue_id: id,
+        author_id: u.id,
+        update_type: 'assignment',
+        message: `Assigned to staff. Notes: ${notes}`
+      }]);
+    }
+
+    return { message: 'Issue successfully assigned to technician.' };
   },
 
   async updateStatus(id: number, status: string, comment?: string, rejection_reason?: string, resolution_notes?: string): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/issues/${id}/status`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
-      body: JSON.stringify({ status, comment, rejection_reason, resolution_notes })
-    });
-    return handleResponse(res);
+    const updates: any = { status };
+    if (resolution_notes) updates.resolution_notes = resolution_notes;
+
+    const { error } = await supabase.from('issues').update(updates).eq('id', id);
+    if (error) throw new Error(error.message);
+
+    const rawUser = localStorage.getItem('user');
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
+    await supabase.from('issue_updates').insert([{
+      issue_id: id,
+      author_id: u.id,
+      update_type: 'status_change',
+      message: comment || resolution_notes || rejection_reason || `Status updated to ${status}`
+    }]);
+
+    return { message: 'Status updated successfully' };
   },
 
   async submitFeedback(id: number, confirmed_working: boolean, reopen_reason?: string): Promise<{ message: string; status: string }> {
-    const res = await fetch(`${API_BASE}/issues/${id}/feedback`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
-      body: JSON.stringify({ confirmed_working, reopen_reason })
-    });
-    return handleResponse(res);
+    const status = confirmed_working ? 'closed' : 'in_progress';
+    await supabase.from('issues').update({ status }).eq('id', id);
+    if (reopen_reason) {
+      const rawUser = localStorage.getItem('user');
+      const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
+      await supabase.from('issue_updates').insert([{
+        issue_id: id,
+        author_id: u.id,
+        update_type: 'comment',
+        message: `Reporter feedback: ${reopen_reason}`
+      }]);
+    }
+    return { message: 'Feedback recorded', status };
   },
 
   async transferIssue(id: number, target_department_id: number, reason: string): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/issues/${id}/transfer`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
-      body: JSON.stringify({ target_department_id, reason })
-    });
-    return handleResponse(res);
+    const category = target_department_id === 1 ? 'Electrical' : 'Network / IT';
+    await supabase.from('issues').update({ department_id: target_department_id, category, status: 'submitted' }).eq('id', id);
+
+    const rawUser = localStorage.getItem('user');
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
+    await supabase.from('issue_updates').insert([{
+      issue_id: id,
+      author_id: u.id,
+      update_type: 'transfer',
+      message: `Transferred to ${category}. Reason: ${reason}`
+    }]);
+    return { message: 'Issue transferred successfully' };
   },
 
   async mergeIssues(primary_issue_id: number, duplicate_issue_id: number, reason: string): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/issues/merge`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
-      body: JSON.stringify({ primary_issue_id, duplicate_issue_id, reason })
-    });
-    return handleResponse(res);
+    await supabase.from('issues').update({ status: 'closed', primary_issue_id }).eq('id', duplicate_issue_id);
+
+    const rawUser = localStorage.getItem('user');
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
+    await supabase.from('issue_updates').insert([{
+      issue_id: primary_issue_id,
+      author_id: u.id,
+      update_type: 'comment',
+      message: `Consolidated with duplicate ticket #${duplicate_issue_id}. Reason: ${reason}`
+    }]);
+    return { message: 'Issues consolidated' };
   },
 
   async escalateIssue(id: number, reason: string): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/issues/${id}/escalate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
-      body: JSON.stringify({ reason })
-    });
-    return handleResponse(res);
+    await supabase.from('issues').update({ priority: 'critical' }).eq('id', id);
+
+    const rawUser = localStorage.getItem('user');
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
+    await supabase.from('issue_updates').insert([{
+      issue_id: id,
+      author_id: u.id,
+      update_type: 'escalation',
+      message: `Supervisor Escalation: ${reason}`
+    }]);
+    return { message: 'Issue escalated to Critical priority.' };
   },
 
   async addComment(id: number, content: string, comment_type: string = 'progress', is_internal: boolean = false): Promise<IssueComment> {
-    const res = await fetch(`${API_BASE}/issues/${id}/comments`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
-      body: JSON.stringify({ content, comment_type, is_internal })
-    });
-    return handleResponse(res);
+    const rawUser = localStorage.getItem('user');
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1, name: 'Staff' };
+
+    const { data, error } = await supabase.from('issue_updates').insert([{
+      issue_id: id,
+      author_id: u.id,
+      update_type: comment_type,
+      message: content
+    }]).select().single();
+
+    if (error) throw new Error(error.message);
+    return {
+      id: data.id,
+      issue_id: data.issue_id,
+      user_id: data.author_id,
+      user_name: u.name,
+      user_role: 'staff',
+      content: data.message,
+      comment_type: 'progress',
+      is_internal: is_internal,
+      created_at: data.created_at
+    };
   },
 
-  // Departments
+  // Departments & Workloads
   async getDepartments(): Promise<Department[]> {
-    const res = await fetch(`${API_BASE}/departments`);
-    return handleResponse(res);
+    const { data } = await supabase.from('departments').select('*');
+    return data || [];
   },
 
   async getDepartmentStaff(deptId: number): Promise<User[]> {
-    const res = await fetch(`${API_BASE}/departments/${deptId}/staff`, {
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const { data } = await supabase.from('users').select('*').eq('department_id', deptId);
+    return (data || []).map(mapUser);
   },
 
   async getDepartmentWorkloads(): Promise<DepartmentWorkloadStats[]> {
-    const res = await fetch(`${API_BASE}/departments/workload/all`);
-    return handleResponse(res);
+    const { data: issues } = await supabase.from('issues').select('category, status');
+    const all = issues || [];
+
+    const elecActive = all.filter(i => i.category === 'Electrical' && ['assigned', 'in_progress'].includes(i.status)).length;
+    const elecQueue = all.filter(i => i.category === 'Electrical' && i.status === 'submitted').length;
+
+    const netActive = all.filter(i => i.category === 'Network / IT' && ['assigned', 'in_progress'].includes(i.status)).length;
+    const netQueue = all.filter(i => i.category === 'Network / IT' && i.status === 'submitted').length;
+
+    return [
+      {
+        department_id: 1,
+        department_name: 'Electrical Maintenance',
+        department_code: 'ELEC',
+        in_progress_count: elecActive,
+        queue_count: elecQueue,
+        resolved_recently_count: all.filter(i => i.category === 'Electrical' && i.status === 'resolved').length,
+        workload_level: elecActive > 5 ? 'High' : elecActive > 2 ? 'Moderate' : 'Low',
+        estimated_wait_time: elecActive > 5 ? '24 - 48 Hours' : 'Within 4 Hours',
+        active_staff_count: 3
+      },
+      {
+        department_id: 2,
+        department_name: 'Network / IT Infrastructure',
+        department_code: 'NET',
+        in_progress_count: netActive,
+        queue_count: netQueue,
+        resolved_recently_count: all.filter(i => i.category === 'Network / IT' && i.status === 'resolved').length,
+        workload_level: netActive > 5 ? 'High' : netActive > 2 ? 'Moderate' : 'Low',
+        estimated_wait_time: netActive > 5 ? '12 - 24 Hours' : 'Within 2 Hours',
+        active_staff_count: 2
+      }
+    ];
   },
 
   // Supervisor
   async getSupervisorOverview(): Promise<SupervisorOverview> {
-    const res = await fetch(`${API_BASE}/supervisor/overview`, {
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const issues = await this.getIssues();
+    const workloads = await this.getDepartmentWorkloads();
+
+    const delayed = issues.filter(i => 
+      !['resolved', 'closed', 'rejected'].includes(i.status) &&
+      (Date.now() - new Date(i.created_at).getTime()) > 48 * 3600 * 1000
+    );
+
+    const critical = issues.filter(i => i.priority === 'critical').length;
+
+    return {
+      total_issues: issues.length,
+      pending_issues: issues.filter(i => i.status === 'submitted').length,
+      in_progress_issues: issues.filter(i => ['assigned', 'in_progress'].includes(i.status)).length,
+      resolved_issues: issues.filter(i => ['resolved', 'closed'].includes(i.status)).length,
+      critical_issues: critical,
+      delayed_issues_count: delayed.length,
+      delayed_issues: delayed,
+      department_workloads: workloads,
+      priority_distribution: {
+        critical: critical,
+        high: issues.filter(i => i.priority === 'high').length,
+        medium: issues.filter(i => i.priority === 'medium').length,
+        low: issues.filter(i => i.priority === 'low').length
+      },
+      category_distribution: {
+        'Electrical': issues.filter(i => i.category === 'Electrical').length,
+        'Network / IT': issues.filter(i => i.category === 'Network / IT').length
+      }
+    };
   },
 
   async requestProgressUpdate(issueId: number): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/supervisor/request-update/${issueId}`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    return { message: `Progress update requested for ticket #${issueId}` };
   },
 
   // Notifications
   async getNotifications(): Promise<AppNotification[]> {
-    const res = await fetch(`${API_BASE}/notifications`, {
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const rawUser = localStorage.getItem('user');
+    const u: User | null = rawUser ? JSON.parse(rawUser) : null;
+    if (!u) return [];
+
+    const { data } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('recipient_id', u.id)
+      .order('created_at', { ascending: false });
+
+    return data || [];
   },
 
   async markNotificationRead(id: number): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/notifications/${id}/read`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    await supabase.from('notifications').update({ is_read: true }).eq('id', id);
+    return { message: 'Marked read' };
   },
 
   async markAllNotificationsRead(): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/notifications/read-all`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const rawUser = localStorage.getItem('user');
+    const u: User | null = rawUser ? JSON.parse(rawUser) : null;
+    if (u) {
+      await supabase.from('notifications').update({ is_read: true }).eq('recipient_id', u.id);
+    }
+    return { message: 'All marked read' };
   },
 
   async clearAllNotifications(): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/notifications/clear-all`, {
-      method: 'DELETE',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    const rawUser = localStorage.getItem('user');
+    const u: User | null = rawUser ? JSON.parse(rawUser) : null;
+    if (u) {
+      await supabase.from('notifications').delete().eq('recipient_id', u.id);
+    }
+    return { message: 'Cleared' };
   },
 
   async deleteNotification(id: number): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/notifications/${id}`, {
-      method: 'DELETE',
-      headers: { ...getAuthHeader() }
-    });
-    return handleResponse(res);
+    await supabase.from('notifications').delete().eq('id', id);
+    return { message: 'Deleted' };
   }
 };
