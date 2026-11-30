@@ -266,13 +266,15 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                   </span>
                 </div>
                 <div className="p-3 bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs">
-                  <span className="block text-[11px] text-slate-400 font-medium">Reporter (Privacy Protected)</span>
+                  <span className="block text-[11px] text-slate-400 font-medium">
+                    {isDeptHead || isStaff || isSupervisor ? 'Reported By (Contact Details)' : 'Reported By'}
+                  </span>
                   <span className="font-bold text-slate-900 dark:text-white">
                     {issue.reporter_name}
                   </span>
                   {issue.reporter_identifier && (
-                    <span className="block text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      ID: {issue.reporter_identifier}
+                    <span className="block text-[11px] text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                      {issue.reporter_identifier}
                     </span>
                   )}
                 </div>
@@ -378,15 +380,15 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Prompt 1: Chronological Status Timeline (Up to Down: Start at Top, Flow Downwards) */}
+          {/* Status Progression Timeline */}
           <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-5 bg-slate-50/50 dark:bg-slate-900/50">
             <div className="flex items-center justify-between mb-4">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
                 <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                Issue Progression Timeline (Chronological: Top to Bottom)
+                Issue Progression Timeline
               </h4>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 font-medium">
-                <ArrowDown className="w-3.5 h-3.5 text-blue-500" /> Progression Flow
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                Live Status Trail
               </span>
             </div>
 

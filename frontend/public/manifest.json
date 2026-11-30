@@ -2,6 +2,9 @@
   "short_name": "Campus Issues",
   "name": "Campus Issue Reporting & Management System",
   "description": "Report campus electrical, IT, and infrastructure issues with automated routing and collective impact tracking.",
+  "lang": "en-US",
+  "dir": "ltr",
+  "iarc_rating_id": "e84b072d-71b3-4d3e-86ae-31a8ec4e53b7",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -28,15 +31,99 @@
       "sizes": "1080x1920",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Campus Issues Dashboard"
+      "label": "Campus Issues Dashboard Mobile"
+    },
+    {
+      "src": "/screenshot2.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Campus Issues Command Center Desktop"
     }
   ],
   "start_url": "/",
   "background_color": "#020617",
   "theme_color": "#2563eb",
   "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "tabbed",
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait-primary",
   "scope": "/",
+  "scope_extensions": [
+    { "origin": "https://campus-issues-app.vercel.app" },
+    { "origin": "https://xmjvgponsfkjyzocwwkb.supabase.co" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Report Issue",
+      "short_name": "Report",
+      "description": "Quickly report a new campus maintenance or IT issue",
+      "url": "/?action=report",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Campus Feed",
+      "short_name": "Feed",
+      "description": "View live campus issue feed",
+      "url": "/?filter=all",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "file_handlers": [
+    {
+      "action": "/?action=report",
+      "name": "Campus Issue Media",
+      "accept": {
+        "image/*": [".jpg", ".jpeg", ".png", ".webp"]
+      }
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+campusissue",
+      "url": "/?issue=%s"
+    }
+  ],
+  "share_target": {
+    "action": "/?action=report",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "edge_side_panel": {
+    "preferred_width": 400
+  },
+  "widgets": [
+    {
+      "name": "Campus Issues Tracker",
+      "description": "Real-time updates on active campus issues",
+      "tag": "campus-issues-widget",
+      "template": "widget-template",
+      "ms_ac_template": "/widget.json",
+      "data": "/widget.json",
+      "type": "application/json",
+      "screenshots": [
+        {
+          "src": "/screenshot1.png",
+          "sizes": "1080x1920",
+          "label": "Widget preview"
+        }
+      ]
+    }
+  ],
+  "note_taking": {
+    "new_note_url": "/?action=report"
+  },
   "categories": ["education", "productivity"],
   "id": "/"
 }

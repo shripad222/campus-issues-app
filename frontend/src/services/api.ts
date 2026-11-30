@@ -246,14 +246,33 @@ export const api = {
     const rawUser = localStorage.getItem('user');
     const currentUser: User | null = rawUser ? JSON.parse(rawUser) : null;
 
-    const [votesRes, updatesRes, deptRes, staffRes] = await Promise.all([
+    const [votesRes, updatesRes, deptRes, staffRes, reporterRes] = await Promise.all([
       currentUser ? supabase.from('issue_affected_users').select('id').eq('issue_id', id).eq('user_id', currentUser.id) : { data: [] },
       supabase.from('issue_updates').select('*, users(name)').eq('issue_id', id).order('created_at', { ascending: true }),
       iss.department_id ? supabase.from('departments').select('name').eq('id', iss.department_id).single() : { data: null },
-      iss.assigned_to_id ? supabase.from('users').select('name').eq('id', iss.assigned_to_id).single() : { data: null }
+      iss.assigned_to_id ? supabase.from('users').select('name').eq('id', iss.assigned_to_id).single() : { data: null },
+      iss.reporter_id ? supabase.from('users').select('name, identifier, email, phone').eq('id', iss.reporter_id).single() : { data: null }
     ]);
 
     const is_affected_by_user = Boolean(votesRes.data && votesRes.data.length > 0);
+
+    const reporterData = reporterRes.data;
+    const isDeptAuthority = Boolean(
+      currentUser && (
+        (currentUser.role === 'dept_head' && currentUser.department_id === iss.department_id) ||
+        (currentUser.role === 'dept_staff' && (currentUser.department_id === iss.department_id || iss.assigned_to_id === currentUser.id)) ||
+        currentUser.role === 'supervisor' ||
+        currentUser.id === iss.reporter_id
+      )
+    );
+
+    const reporterName = isDeptAuthority && reporterData?.name 
+      ? reporterData.name 
+      : 'Campus Member';
+
+    const reporterIdentifier = isDeptAuthority && reporterData?.identifier
+      ? `${reporterData.identifier}${reporterData.email ? ` • ${reporterData.email}` : ''}${reporterData.phone ? ` • Tel: ${reporterData.phone}` : ''}`
+      : 'ID Protected';
 
     return {
       id: iss.id,
@@ -277,8 +296,9 @@ export const api = {
       is_reporter_current_user: iss.reporter_id === currentUser?.id,
       assigned_to_id: iss.assigned_to_id,
       assigned_to_name: staffRes.data?.name || null,
-      reporter_name: 'Campus Member',
-      reporter_id_masked: '20****98',
+      reporter_name: reporterName,
+      reporter_id_masked: isDeptAuthority ? null : '20****98',
+      reporter_identifier: reporterIdentifier,
       resolution_notes: iss.resolution_notes,
       status_history: [],
       comments: (updatesRes.data || []).map(u => ({
