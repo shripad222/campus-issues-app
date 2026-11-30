@@ -32,6 +32,7 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
   const [myIssues, setMyIssues] = useState<IssueSummary[]>([]);
   const [localNotifs, setLocalNotifs] = useState<AppNotification[]>([]);
   const [dismissedNotifIds, setDismissedNotifIds] = useState<Set<number>>(new Set());
+  const [dismissedCallouts, setDismissedCallouts] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -59,6 +60,9 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
 
   useEffect(() => {
     loadData();
+    const handleFocus = () => loadData();
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
   }, [currentUser.id]);
 
   useEffect(() => {
@@ -139,6 +143,7 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
 
   const handleDismissNotification = async (notifId: number) => {
     setDismissedNotifIds(prev => new Set(prev).add(notifId));
+    setLocalNotifs(prev => prev.filter(n => n.id !== notifId));
     try {
       await api.markNotificationRead(notifId);
       onRefreshNotifications?.();
@@ -149,7 +154,10 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
 
   const handleOpenAlertIssue = async (notif: AppNotification) => {
     if (notif.issue_id) {
-      handleDismissNotification(notif.id);
+      setDismissedNotifIds(prev => new Set(prev).add(notif.id));
+      setLocalNotifs(prev => prev.filter(n => n.id !== notif.id));
+      api.markNotificationRead(notif.id).catch(console.error);
+      onRefreshNotifications?.();
       onSelectIssue(notif.issue_id);
     }
   };
@@ -351,7 +359,7 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
       </div>
 
       {/* Awaiting Confirmation Callout if reporter has resolved issues */}
-      {awaitingFeedback > 0 && (
+      {awaitingFeedback > 0 && !dismissedCallouts.has('resolved') && (
         <div className="bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-400 dark:border-emerald-600 rounded-xl p-4 text-emerald-950 dark:text-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start gap-2.5">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -362,20 +370,29 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={() => {
-              const target = myIssues.find(i => i.status === 'resolved');
-              if (target) onSelectIssue(target.id);
-            }}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shrink-0 shadow-xs transition-colors"
-          >
-            Review & Confirm Fix
-          </button>
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <button
+              onClick={() => {
+                const target = myIssues.find(i => i.status === 'resolved');
+                if (target) onSelectIssue(target.id);
+              }}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
+            >
+              Review & Confirm Fix
+            </button>
+            <button
+              onClick={() => setDismissedCallouts(prev => new Set(prev).add('resolved'))}
+              className="p-2 rounded-lg text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/50 dark:hover:bg-emerald-900/50 transition-colors"
+              title="Dismiss banner"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
 
       {/* Awaiting Information Callout if resolver requested clarification */}
-      {awaitingInfoIssues.length > 0 && (
+      {awaitingInfoIssues.length > 0 && !dismissedCallouts.has('needs_info') && (
         <div className="bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-600 rounded-xl p-4 text-amber-950 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start gap-2.5">
             <MessageSquare className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -386,12 +403,21 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={() => onSelectIssue(awaitingInfoIssues[0].id)}
-            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shrink-0 shadow-xs transition-colors"
-          >
-            Reply to Resolver
-          </button>
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <button
+              onClick={() => onSelectIssue(awaitingInfoIssues[0].id)}
+              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
+            >
+              Reply to Resolver
+            </button>
+            <button
+              onClick={() => setDismissedCallouts(prev => new Set(prev).add('needs_info'))}
+              className="p-2 rounded-lg text-amber-800 dark:text-amber-300 hover:bg-amber-200/50 dark:hover:bg-amber-900/50 transition-colors"
+              title="Dismiss banner"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
 

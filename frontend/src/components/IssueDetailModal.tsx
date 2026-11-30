@@ -78,6 +78,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
       await api.addComment(issue.id, commentText.trim(), commentType, isInternal);
       setCommentText('');
       await fetchDetail();
+      onRefreshList();
     } catch (err: any) {
       alert(err.message || 'Failed to add comment');
     } finally {

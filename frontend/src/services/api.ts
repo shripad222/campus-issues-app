@@ -598,9 +598,11 @@ export const api = {
   async submitFeedback(id: number, confirmed_working: boolean, reopen_reason?: string): Promise<{ message: string; status: string }> {
     const status = confirmed_working ? 'closed' : 'in_progress';
     await supabase.from('issues').update({ status }).eq('id', id);
+
+    const rawUser = localStorage.getItem('user');
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
+
     if (reopen_reason) {
-      const rawUser = localStorage.getItem('user');
-      const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
       await supabase.from('issue_updates').insert([{
         issue_id: id,
         author_id: u.id,
@@ -608,6 +610,18 @@ export const api = {
         message: `Reporter feedback: ${reopen_reason}`
       }]);
     }
+
+    // Mark any review/feedback notifications for this user on this issue as read
+    try {
+      await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('recipient_id', u.id)
+        .eq('issue_id', id);
+    } catch (e) {
+      console.error(e);
+    }
+
     return { message: 'Feedback recorded', status };
   },
 
@@ -683,10 +697,28 @@ export const api = {
           );
         } else if (iss.assigned_to_id && u.id === iss.reporter_id) {
           // Student/reporter replied to assigned resolver
+          // 1. Mark any pending information request notifications for this issue as read
+          try {
+            await supabase
+              .from('notifications')
+              .update({ is_read: true })
+              .eq('recipient_id', u.id)
+              .eq('issue_id', id);
+          } catch (e) {
+            console.error(e);
+          }
+
+          // 2. If issue was waiting for reporter info, advance status back to in_progress
+          const { data: currentIssue } = await supabase.from('issues').select('status').eq('id', id).single();
+          if (currentIssue?.status === 'needs_information') {
+            await supabase.from('issues').update({ status: 'in_progress' }).eq('id', id);
+          }
+
+          // 3. Dispatch reply notification to technician
           await this.createNotification(
             iss.assigned_to_id,
             id,
-            `Reporter Message on #${iss.issue_code}`,
+            `Reporter Replied on #${iss.issue_code}`,
             `${u.name} (Reporter): "${content}"`,
             'status_change'
           );

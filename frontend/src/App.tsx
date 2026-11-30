@@ -248,8 +248,15 @@ export const AppContent: React.FC = () => {
         <IssueDetailModal
           issueId={selectedIssueId}
           currentUser={user}
-          onClose={() => setSelectedIssueId(null)}
-          onRefreshList={triggerRefresh}
+          onClose={() => {
+            setSelectedIssueId(null);
+            triggerRefresh();
+            fetchNotifications();
+          }}
+          onRefreshList={() => {
+            triggerRefresh();
+            fetchNotifications();
+          }}
           onOpenAssign={(issue) => setAssignIssue(issue)}
           onOpenStatusUpdate={(issue) => setStatusIssue(issue)}
           onOpenTransfer={(issue) => setTransferIssue(issue)}
