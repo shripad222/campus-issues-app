@@ -332,9 +332,18 @@ export const api = {
     const randNum = Math.floor(100 + Math.random() * 900);
     const code = `${prefix}-2026-${randNum}`;
 
+    // Get guaranteed next primary key id to prevent issues_pkey conflicts
+    const { data: maxRows } = await supabase
+      .from('issues')
+      .select('id')
+      .order('id', { ascending: false })
+      .limit(1);
+    const nextId = (maxRows && maxRows.length > 0 ? maxRows[0].id : 0) + 1;
+
     const { data: newIss, error } = await supabase
       .from('issues')
       .insert([{
+        id: nextId,
         issue_code: code,
         title: data.title,
         description: data.description,
@@ -352,7 +361,32 @@ export const api = {
       .select()
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      // Fallback: Retry with automatic sequence if explicit id failed
+      const { data: retryIss, error: retryErr } = await supabase
+        .from('issues')
+        .insert([{
+          issue_code: `${prefix}-2026-${randNum + 1}`,
+          title: data.title,
+          description: data.description,
+          category: data.category,
+          building: data.building,
+          floor: data.floor,
+          room_number: data.room_number,
+          status: 'submitted',
+          priority: 'medium',
+          affected_count: 1,
+          reporter_id: currentUser.id,
+          department_id: deptId,
+          photo_url: data.photo_url || null
+        }])
+        .select()
+        .single();
+
+      if (retryErr) throw new Error(retryErr.message);
+      return this.getIssueDetail(retryIss.id);
+    }
+
     return this.getIssueDetail(newIss.id);
   },
 
@@ -384,8 +418,58 @@ export const api = {
     return { affected_count: totalCount, priority, is_affected_by_user: false };
   },
 
-  async uploadPhoto(_file: File): Promise<{ photo_url: string }> {
-    return { photo_url: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800' };
+  async uploadPhoto(file: File): Promise<{ photo_url: string }> {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const result = e.target?.result as string;
+        if (!result) {
+          resolve({ photo_url: '' });
+          return;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            const maxDim = 1200;
+            let width = img.width;
+            let height = img.height;
+
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, width, height);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+              resolve({ photo_url: dataUrl });
+            } else {
+              resolve({ photo_url: result });
+            }
+          } catch (canvasErr) {
+            resolve({ photo_url: result });
+          }
+        };
+        img.onerror = () => {
+          resolve({ photo_url: result });
+        };
+        img.src = result;
+      };
+      reader.onerror = () => {
+        resolve({ photo_url: '' });
+      };
+      reader.readAsDataURL(file);
+    });
   },
 
   async createNotification(
