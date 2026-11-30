@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, IssueSummary } from '../types';
+import { User, IssueSummary, AppNotification } from '../types';
 import { api } from '../services/api';
 import { IssueCard } from '../components/IssueCard';
 import { WorkloadWidget } from '../components/WorkloadWidget';
@@ -8,7 +8,7 @@ import { PriorityBadge } from '../components/PriorityBadge';
 import { 
   FileText, Clock, CheckCircle2, AlertCircle, PlusCircle, 
   Search, Filter, Globe, RefreshCw, Zap, Wifi, MapPin, 
-  ArrowRight, ShieldCheck, UserCheck 
+  ArrowRight, ShieldCheck, UserCheck, Bell, MessageSquare, X, Check, RotateCcw
 } from 'lucide-react';
 
 interface ReporterDashboardProps {
@@ -16,16 +16,22 @@ interface ReporterDashboardProps {
   onOpenReportModal: () => void;
   onSelectIssue: (issueId: number) => void;
   currentTab: string;
+  notifications?: AppNotification[];
+  onRefreshNotifications?: () => void;
 }
 
 export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
   currentUser,
   onOpenReportModal,
   onSelectIssue,
-  currentTab
+  currentTab,
+  notifications = [],
+  onRefreshNotifications
 }) => {
   const [allIssues, setAllIssues] = useState<IssueSummary[]>([]);
   const [myIssues, setMyIssues] = useState<IssueSummary[]>([]);
+  const [localNotifs, setLocalNotifs] = useState<AppNotification[]>([]);
+  const [dismissedNotifIds, setDismissedNotifIds] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -36,12 +42,14 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
   const loadData = async () => {
     setLoading(true);
     try {
-      const [all, mine] = await Promise.all([
+      const [all, mine, notifs] = await Promise.all([
         api.getIssues(),
-        api.getIssues({ scope: 'my_reports' })
+        api.getIssues({ scope: 'my_reports' }),
+        api.getNotifications()
       ]);
       setAllIssues(all);
       setMyIssues(mine);
+      setLocalNotifs(notifs);
     } catch (err) {
       console.error("Failed to load reporter data:", err);
     } finally {
@@ -122,7 +130,29 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
   const activeReports = myIssues.filter(i => !['resolved', 'closed', 'rejected'].includes(i.status)).length;
   const resolvedReports = myIssues.filter(i => ['resolved', 'closed'].includes(i.status)).length;
   const awaitingFeedback = myIssues.filter(i => i.status === 'resolved').length;
+  const awaitingInfoIssues = myIssues.filter(i => i.status === 'needs_information');
   const activeCampusCount = allIssues.filter(i => !['resolved', 'closed', 'rejected'].includes(i.status)).length;
+
+  // Active notifications processing for Pop-up banner
+  const allNotifs = notifications.length > 0 ? notifications : localNotifs;
+  const activeAlerts = allNotifs.filter(n => !n.is_read && !dismissedNotifIds.has(n.id));
+
+  const handleDismissNotification = async (notifId: number) => {
+    setDismissedNotifIds(prev => new Set(prev).add(notifId));
+    try {
+      await api.markNotificationRead(notifId);
+      onRefreshNotifications?.();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleOpenAlertIssue = async (notif: AppNotification) => {
+    if (notif.issue_id) {
+      handleDismissNotification(notif.id);
+      onSelectIssue(notif.issue_id);
+    }
+  };
 
   // Filtered "My Reported Issues" list
   const filteredMyIssues = myIssues.filter(iss => {
@@ -153,6 +183,101 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
           <span>Report New Issue</span>
         </button>
       </div>
+
+      {/* Real-Time Floating Pop-Up Alert from Resolver / Department */}
+      {activeAlerts.length > 0 && (
+        <div className="space-y-3">
+          {activeAlerts.map((notif) => {
+            const isReview = notif.action_type === 'confirm_resolution' || 
+              notif.notification_type === 'resolution_confirmation' || 
+              (notif.title && (notif.title.toLowerCase().includes('review') || notif.title.toLowerCase().includes('resolved')));
+
+            const isInfoRequired = notif.notification_type === 'info_required' ||
+              (notif.title && (notif.title.toLowerCase().includes('information') || notif.title.toLowerCase().includes('requesting') || notif.title.toLowerCase().includes('contacting')));
+
+            return (
+              <div 
+                key={notif.id}
+                className={`relative rounded-2xl p-4 sm:p-5 border-2 shadow-lg transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                  isReview
+                    ? 'bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100 dark:from-emerald-950/80 dark:via-teal-950/60 dark:to-slate-900 border-emerald-400 dark:border-emerald-600 ring-4 ring-emerald-500/20'
+                    : isInfoRequired
+                    ? 'bg-gradient-to-r from-amber-50 via-orange-50 to-amber-100 dark:from-amber-950/80 dark:via-orange-950/60 dark:to-slate-900 border-amber-400 dark:border-amber-600 ring-4 ring-amber-500/20'
+                    : 'bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-100 dark:from-blue-950/80 dark:via-indigo-950/60 dark:to-slate-900 border-blue-400 dark:border-blue-600 ring-4 ring-blue-500/20'
+                }`}
+              >
+                <div className="flex items-start gap-3.5">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
+                    isReview 
+                      ? 'bg-emerald-600 text-white animate-pulse' 
+                      : isInfoRequired 
+                      ? 'bg-amber-600 text-white animate-bounce' 
+                      : 'bg-blue-600 text-white'
+                  }`}>
+                    {isReview ? <CheckCircle2 className="w-5 h-5" /> : isInfoRequired ? <MessageSquare className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                        isReview
+                          ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-200'
+                          : isInfoRequired
+                          ? 'bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-200'
+                          : 'bg-blue-200 text-blue-900 dark:bg-blue-900 dark:text-blue-200'
+                      }`}>
+                        {isReview ? 'Review Requested' : isInfoRequired ? 'Resolver Contacting You' : 'Campus Alert'}
+                      </span>
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        {notif.title}
+                      </h4>
+                    </div>
+
+                    <p className="text-xs text-slate-700 dark:text-slate-300 mt-1 leading-relaxed max-w-2xl font-medium">
+                      {notif.message}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  {notif.issue_id && (
+                    <button
+                      onClick={() => handleOpenAlertIssue(notif)}
+                      className={`px-4 py-2 text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5 ${
+                        isReview
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                          : isInfoRequired
+                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                          : 'bg-blue-600 hover:bg-blue-700 text-white'
+                      }`}
+                    >
+                      {isReview ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>Review & Confirm Fix</span>
+                        </>
+                      ) : (
+                        <>
+                          <MessageSquare className="w-4 h-4" />
+                          <span>Open Ticket & Reply</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  <button
+                    onClick={() => handleDismissNotification(notif.id)}
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                    title="Dismiss alert"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
@@ -245,6 +370,27 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shrink-0 shadow-xs transition-colors"
           >
             Review & Confirm Fix
+          </button>
+        </div>
+      )}
+
+      {/* Awaiting Information Callout if resolver requested clarification */}
+      {awaitingInfoIssues.length > 0 && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-600 rounded-xl p-4 text-amber-950 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start gap-2.5">
+            <MessageSquare className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <h4 className="text-xs font-bold">Action Needed: Resolver Contacting You</h4>
+              <p className="text-xs text-amber-800 dark:text-amber-300">
+                The technician assigned to your ticket #{awaitingInfoIssues[0].issue_code} is requesting more information or access details to continue repairs.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => onSelectIssue(awaitingInfoIssues[0].id)}
+            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shrink-0 shadow-xs transition-colors"
+          >
+            Reply to Resolver
           </button>
         </div>
       )}

@@ -388,6 +388,27 @@ export const api = {
     return { photo_url: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=800' };
   },
 
+  async createNotification(
+    recipient_id: number,
+    issue_id: number,
+    title: string,
+    message: string,
+    type: 'status_change' | 'assignment' | 'info_required' | 'resolution_confirmation' | 'escalation'
+  ): Promise<void> {
+    try {
+      await supabase.from('notifications').insert([{
+        recipient_id,
+        issue_id,
+        title,
+        message,
+        type,
+        is_read: false
+      }]);
+    } catch (err) {
+      console.error("Failed to create notification:", err);
+    }
+  },
+
   async assignIssue(id: number, assigned_to_id: number, priority?: string, notes?: string): Promise<{ message: string }> {
     const updates: any = { assigned_to_id, status: 'assigned' };
     if (priority) updates.priority = priority;
@@ -395,15 +416,37 @@ export const api = {
     const { error } = await supabase.from('issues').update(updates).eq('id', id);
     if (error) throw new Error(error.message);
 
-    if (notes) {
-      const rawUser = localStorage.getItem('user');
-      const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
-      await supabase.from('issue_updates').insert([{
-        issue_id: id,
-        author_id: u.id,
-        update_type: 'assignment',
-        message: `Assigned to staff. Notes: ${notes}`
-      }]);
+    const rawUser = localStorage.getItem('user');
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1, name: 'Department Head' };
+    await supabase.from('issue_updates').insert([{
+      issue_id: id,
+      author_id: u.id,
+      update_type: 'assignment',
+      message: notes ? `Assigned to technician. Notes: ${notes}` : `Assigned to technician by ${u.name}.`
+    }]);
+
+    // Dispatch notifications to reporter and assigned technician
+    const { data: iss } = await supabase.from('issues').select('issue_code, title, reporter_id').eq('id', id).single();
+    const { data: staff } = await supabase.from('users').select('name').eq('id', assigned_to_id).single();
+
+    if (iss) {
+      // 1. Notify reporter
+      await this.createNotification(
+        iss.reporter_id,
+        id,
+        'Technician Assigned to Your Issue',
+        `Your reported issue #${iss.issue_code} ("${iss.title}") has been assigned to ${staff?.name || 'a department technician'}. Work will begin shortly.`,
+        'assignment'
+      );
+
+      // 2. Notify assigned technician
+      await this.createNotification(
+        assigned_to_id,
+        id,
+        'New Ticket Assigned to You',
+        `Department Head assigned ticket #${iss.issue_code} ("${iss.title}") to you. Priority: ${priority || 'medium'}.`,
+        'assignment'
+      );
     }
 
     return { message: 'Issue successfully assigned to technician.' };
@@ -417,13 +460,53 @@ export const api = {
     if (error) throw new Error(error.message);
 
     const rawUser = localStorage.getItem('user');
-    const u = rawUser ? JSON.parse(rawUser) : { id: 1 };
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1, name: 'Resolver' };
+    const updateMsg = comment || resolution_notes || rejection_reason || `Status updated to ${status}`;
+
     await supabase.from('issue_updates').insert([{
       issue_id: id,
       author_id: u.id,
       update_type: 'status_change',
-      message: comment || resolution_notes || rejection_reason || `Status updated to ${status}`
+      message: updateMsg
     }]);
+
+    // Dispatch notification to reporter
+    const { data: iss } = await supabase.from('issues').select('issue_code, title, reporter_id').eq('id', id).single();
+    if (iss && iss.reporter_id !== u.id) {
+      if (status === 'resolved') {
+        await this.createNotification(
+          iss.reporter_id,
+          id,
+          'Review Requested: Fix Completed',
+          `${u.name} (Resolver) marked #${iss.issue_code} as Resolved: "${resolution_notes || 'Work completed on site'}". Please verify equipment and confirm if the issue is solved.`,
+          'resolution_confirmation'
+        );
+      } else if (status === 'needs_information') {
+        await this.createNotification(
+          iss.reporter_id,
+          id,
+          'Resolver Requesting Information',
+          `${u.name} is contacting you regarding #${iss.issue_code}: "${comment || 'Please provide additional location or fault details so work can proceed.'}"`,
+          'info_required'
+        );
+      } else if (status === 'in_progress') {
+        await this.createNotification(
+          iss.reporter_id,
+          id,
+          'Technician Active On Site',
+          `${u.name} started active repairs on #${iss.issue_code} ("${iss.title}").`,
+          'status_change'
+        );
+      } else if (status === 'waiting_for_resources') {
+        await this.createNotification(
+          iss.reporter_id,
+          id,
+          'Waiting for Replacement Parts',
+          `Repairs on #${iss.issue_code} are paused for parts/tools requisition: "${comment || 'Requisition pending'}"`,
+          'status_change'
+        );
+      }
+    }
 
     return { message: 'Status updated successfully' };
   },
@@ -489,7 +572,7 @@ export const api = {
 
   async addComment(id: number, content: string, comment_type: string = 'progress', is_internal: boolean = false): Promise<IssueComment> {
     const rawUser = localStorage.getItem('user');
-    const u = rawUser ? JSON.parse(rawUser) : { id: 1, name: 'Staff' };
+    const u = rawUser ? JSON.parse(rawUser) : { id: 1, name: 'Staff', role: 'dept_staff' };
 
     const { data, error } = await supabase.from('issue_updates').insert([{
       issue_id: id,
@@ -499,12 +582,40 @@ export const api = {
     }]).select().single();
 
     if (error) throw new Error(error.message);
+
+    // Dispatch notification to recipient
+    if (!is_internal) {
+      const { data: iss } = await supabase.from('issues').select('issue_code, title, reporter_id, assigned_to_id').eq('id', id).single();
+      if (iss) {
+        if (u.id !== iss.reporter_id) {
+          // Resolver or Head contacting student/reporter
+          const isInfoReq = comment_type === 'info_request' || comment_type === 'info_required';
+          await this.createNotification(
+            iss.reporter_id,
+            id,
+            isInfoReq ? 'Resolver Requesting Information' : `New Message from Resolver on #${iss.issue_code}`,
+            `${u.name}: "${content}"`,
+            isInfoReq ? 'info_required' : 'status_change'
+          );
+        } else if (iss.assigned_to_id && u.id === iss.reporter_id) {
+          // Student/reporter replied to assigned resolver
+          await this.createNotification(
+            iss.assigned_to_id,
+            id,
+            `Reporter Message on #${iss.issue_code}`,
+            `${u.name} (Reporter): "${content}"`,
+            'status_change'
+          );
+        }
+      }
+    }
+
     return {
       id: data.id,
       issue_id: data.issue_id,
       user_id: data.author_id,
       user_name: u.name,
-      user_role: 'staff',
+      user_role: u.role || 'staff',
       content: data.message,
       comment_type: 'progress',
       is_internal: is_internal,
@@ -519,7 +630,12 @@ export const api = {
   },
 
   async getDepartmentStaff(deptId: number): Promise<User[]> {
-    const { data } = await supabase.from('users').select('*').eq('department_id', deptId);
+    const { data } = await supabase
+      .from('users')
+      .select('*')
+      .eq('department_id', deptId)
+      .eq('role', 'dept_staff')
+      .order('id', { ascending: true });
     return (data || []).map(mapUser);
   },
 
@@ -609,7 +725,16 @@ export const api = {
       .eq('recipient_id', u.id)
       .order('created_at', { ascending: false });
 
-    return data || [];
+    return (data || []).map((n: any) => ({
+      id: n.id,
+      issue_id: n.issue_id,
+      title: n.title,
+      message: n.message,
+      notification_type: (n.type || 'status_change') as any,
+      action_type: (n.type === 'resolution_confirmation' || (n.title && (n.title.toLowerCase().includes('review') || n.title.toLowerCase().includes('confirm')))) ? 'confirm_resolution' : 'none',
+      is_read: n.is_read,
+      created_at: n.created_at
+    }));
   },
 
   async markNotificationRead(id: number): Promise<{ message: string }> {

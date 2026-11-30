@@ -11,6 +11,7 @@ interface AssignModalProps {
 
 export const AssignModal: React.FC<AssignModalProps> = ({ issue, onClose, onSuccess }) => {
   const [staffList, setStaffList] = useState<User[]>([]);
+  const [staffWorkload, setStaffWorkload] = useState<Record<number, number>>({});
   const [selectedStaffId, setSelectedStaffId] = useState<number | ''>('');
   const [priority, setPriority] = useState<string>(issue.priority);
   const [notes, setNotes] = useState('');
@@ -20,8 +21,18 @@ export const AssignModal: React.FC<AssignModalProps> = ({ issue, onClose, onSucc
   useEffect(() => {
     async function fetchStaff() {
       try {
-        const staff = await api.getDepartmentStaff(issue.department_id);
+        const [staff, deptIssues] = await Promise.all([
+          api.getDepartmentStaff(issue.department_id),
+          api.getIssues({ department_id: issue.department_id })
+        ]);
         setStaffList(staff);
+
+        const counts: Record<number, number> = {};
+        staff.forEach(s => {
+          counts[s.id] = deptIssues.filter(i => i.assigned_to_id === s.id && !['resolved', 'closed', 'rejected'].includes(i.status)).length;
+        });
+        setStaffWorkload(counts);
+
         if (staff.length > 0) {
           setSelectedStaffId(issue.assigned_to_id || staff[0].id);
         }
@@ -82,11 +93,14 @@ export const AssignModal: React.FC<AssignModalProps> = ({ issue, onClose, onSucc
                 onChange={(e) => setSelectedStaffId(Number(e.target.value))}
                 className="w-full text-xs p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:outline-blue-500"
               >
-                {staffList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.designation || 'Staff'} - {s.identifier})
-                  </option>
-                ))}
+                {staffList.map((s) => {
+                  const count = staffWorkload[s.id] ?? 0;
+                  return (
+                    <option key={s.id} value={s.id}>
+                      {s.name} — {count} active issue{count === 1 ? '' : 's'} assigned ({s.designation || 'Staff'} • {s.identifier})
+                    </option>
+                  );
+                })}
               </select>
             )}
           </div>

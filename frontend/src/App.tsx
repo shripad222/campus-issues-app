@@ -152,6 +152,8 @@ export const AppContent: React.FC = () => {
             onOpenReportModal={() => setReportModalOpen(true)}
             onSelectIssue={(id) => setSelectedIssueId(id)}
             currentTab={currentTab}
+            notifications={notifications}
+            onRefreshNotifications={fetchNotifications}
           />
         );
     }

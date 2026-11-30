@@ -115,7 +115,9 @@ INSERT INTO public.users (id, email, identifier, name, role, hashed_password, is
 (6, 'it.head@college.edu', 'EMP-IT-01', 'Amitabh Verma', 'dept_head', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', true, true, 2, 'Head of Campus IT & Networks', '+91 98221 00005'),
 (7, 'sunil.elec@college.edu', 'EMP-ELEC-02', 'Sunil Pawar', 'dept_staff', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', true, true, 1, 'Senior Electrician & HVAC Tech', '+91 98221 00006'),
 (8, 'neha.it@college.edu', 'EMP-IT-02', 'Neha Joshi', 'dept_staff', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', true, true, 2, 'Network Systems Engineer', '+91 98221 00007'),
-(9, 'dean@college.edu', 'EMP-DEAN-01', 'Dr. Vikram Sarabhai', 'supervisor', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', true, true, NULL, 'Dean of Campus Operations & Infrastructure', '+91 98221 00008')
+(9, 'dean@college.edu', 'EMP-DEAN-01', 'Dr. Vikram Sarabhai', 'supervisor', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', true, true, NULL, 'Dean of Campus Operations & Infrastructure', '+91 98221 00008'),
+(10, 'ramesh.elec@college.edu', 'EMP-ELEC-03', 'Ramesh Shinde', 'dept_staff', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', true, true, 1, 'Assistant Electrician & Power Systems Tech', '+91 98221 00010'),
+(11, 'rohan.it@college.edu', 'EMP-IT-03', 'Rohan Deshmukh', 'dept_staff', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', true, true, 2, 'IT Support & Systems Hardware Specialist', '+91 98221 00011')
 ON CONFLICT (id) DO NOTHING;
 
 -- SEED REALISTIC INITIAL ISSUES
@@ -124,8 +126,8 @@ INSERT INTO public.issues (id, issue_code, title, description, category, buildin
 (2, 'ISS-NET-2026-002', 'Wi-Fi Access Point unreachable in Central Library', 'AP-LIB-02 shows blinking red LED; students in reading hall cannot connect to campus intranet or access IEEE research papers.', 'Network / IT', 'Library Complex', '1st Floor', 'Reading Hall A', 'assigned', 'medium', 18, 3, 2, 8, NULL),
 (3, 'ISS-ELEC-2026-003', 'Exposed high-voltage conduit near water cooler', 'Exposed 230V live wire hanging loose near drinking water dispenser by the stairwell. Urgent safety hazard.', 'Electrical', 'Block A', 'Ground Floor', 'Near Staircase 1', 'in_progress', 'critical', 24, 2, 1, 7, NULL),
 (4, 'ISS-NET-2026-004', 'Overhead smart projector HDMI signal flickering in Seminar Hall B', 'Ceiling-mounted projector loses video handshake every few minutes during faculty lectures and thesis presentations.', 'Network / IT', 'Main Academic Block', 'Ground Floor', 'Seminar Hall B', 'submitted', 'medium', 7, 4, 2, NULL, NULL),
-(5, 'ISS-ELEC-2026-005', 'Server room secondary exhaust fan failure', 'Secondary HVAC exhaust fan unit B-02 stopped spinning, causing ambient rack temperatures to rise towards 31°C.', 'Electrical', 'IT Wing', 'Basement', 'Server Room B-02', 'assigned', 'high', 11, 1, 1, 7, NULL),
-(6, 'ISS-NET-2026-006', 'Ethernet wall-ports dead at Workstations 14-18 in Coding Lab 2', '5 consecutive workstations in row 3 have no link lights. Cable tester shows open circuit on pin 3 and 6.', 'Network / IT', 'Engineering Block', '3rd Floor', 'Lab 202', 'in_progress', 'medium', 8, 3, 2, 8, NULL),
+(5, 'ISS-ELEC-2026-005', 'Server room secondary exhaust fan failure', 'Secondary HVAC exhaust fan unit B-02 stopped spinning, causing ambient rack temperatures to rise towards 31°C.', 'Electrical', 'IT Wing', 'Basement', 'Server Room B-02', 'assigned', 'high', 11, 1, 1, 10, NULL),
+(6, 'ISS-NET-2026-006', 'Ethernet wall-ports dead at Workstations 14-18 in Coding Lab 2', '5 consecutive workstations in row 3 have no link lights. Cable tester shows open circuit on pin 3 and 6.', 'Network / IT', 'Engineering Block', '3rd Floor', 'Lab 202', 'in_progress', 'medium', 8, 3, 2, 11, NULL),
 (7, 'ISS-ELEC-2026-007', 'Emergency corridor exit lights non-functional', 'Emergency exit signage and twin-spot battery lamps failed to light during routine weekend power testing.', 'Electrical', 'Hostel Block 4', '2nd Floor', 'West Wing Corridor', 'resolved', 'low', 6, 2, 1, 7, 'Replaced degraded 12V 7Ah SLA battery pack and tested trickle charging circuit. Both lamps now illuminate properly on AC cut.')
 ON CONFLICT (id) DO UPDATE SET
   title = EXCLUDED.title,
