@@ -38,7 +38,7 @@ export const ReporterDashboard: React.FC<ReporterDashboardProps> = ({
     try {
       const [all, mine] = await Promise.all([
         api.getIssues(),
-        api.getIssues({ scope: 'my_reported' })
+        api.getIssues({ scope: 'my_reports' })
       ]);
       setAllIssues(all);
       setMyIssues(mine);

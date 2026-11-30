@@ -183,7 +183,7 @@ export const api = {
     const rawUser = localStorage.getItem('user');
     const currentUser: User | null = rawUser ? JSON.parse(rawUser) : null;
 
-    if (params?.scope === 'my_reports' && currentUser) {
+    if ((params?.scope === 'my_reports' || params?.scope === 'my_reported') && currentUser) {
       query = query.eq('reporter_id', currentUser.id);
     } else if (params?.scope === 'department' && currentUser?.department_id) {
       query = query.eq('department_id', currentUser.department_id);
